@@ -1,0 +1,32 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  ipa:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -project MagicRemove.xcodeproj -scheme MagicRemove -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/MagicRemove.app Payload/
+          zip -qry MagicRemove-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagicRemove-ipa
+          path: MagicRemove-unsigned.ipa
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" MagicRemove-unsigned.ipa --title "Magic Remove build ${{ github.run_number }}" --notes "IPA belum ditandatangani. Pasang dengan Sideloadly, AltStore, atau TrollStore."
